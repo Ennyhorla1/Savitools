@@ -448,6 +448,8 @@ export function ContractEventsTool() {
   const [error, setError] = useState('');
   const [cursorError, setCursorError] = useState('');
   const [hasQueried, setHasQueried] = useState(false);
+  const [olderError, setOlderError] = useState<string | null>(null);
+  const [cursorInvalid, setCursorInvalid] = useState(false);
 
   // Identifies the active query (contract + network + event type + range).
   // Any change here invalidates the current cursor/page and forces a reset
@@ -494,6 +496,8 @@ export function ContractEventsTool() {
   const load = async () => {
     setError('');
     setCursorError('');
+    setOlderError(null);
+    setCursorInvalid(false);
     setLoading(true);
     setReplaySummary(null);
     const startedAt = performance.now();
@@ -537,7 +541,8 @@ export function ContractEventsTool() {
     }
 
     setError('');
-    setCursorError('');
+    setOlderError(null);
+    setCursorInvalid(false);
     setLoadingMore(true);
     try {
       const result = await getContractEvents({
@@ -553,12 +558,10 @@ export function ContractEventsTool() {
       setCursor(result.cursor);
       setHasMore(result.events.length >= effectiveLimit());
     } catch (err) {
-      setHasMore(false);
-      setCursorError(
-        err instanceof Error
-          ? `Could not load more events: ${err.message}. The cursor may be expired or invalid.`
-          : 'Could not load more events. The cursor may be expired or invalid.',
-      );
+      const msg = err instanceof Error ? err.message : String(err);
+      const isExpiredOrInvalid = /cursor|expired|invalid/i.test(msg);
+      setCursorInvalid(isExpiredOrInvalid);
+      setOlderError(msg);
     } finally {
       setLoadingMore(false);
     }
@@ -604,6 +607,8 @@ export function ContractEventsTool() {
     setQueryKey('');
     setError('');
     setCursorError('');
+    setOlderError(null);
+    setCursorInvalid(false);
     setHasQueried(false);
     setReplaySummary(null);
   };
@@ -927,9 +932,14 @@ export function ContractEventsTool() {
             <EventCard key={event.id} event={event} copied={copied} copy={copy} />
           ))}
 
-          {cursorError ? (
+          {olderError ? (
             <div className="flex flex-col items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/5 p-4 text-center">
-              <p className="text-xs text-red-300">{cursorError}</p>
+              <p className="text-xs text-red-300">
+                Could not load older events: {olderError}.
+                {cursorInvalid ? ' The cursor may be expired or invalid.' : ' Please try again.'}
+              </p>
+              <div className="flex items-center gap-2">
+                {cursorInvalid ? (
               <button
                 type="button"
                 onClick={refresh}
@@ -937,6 +947,17 @@ export function ContractEventsTool() {
               >
                 Reload from latest ledger
               </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={loadOlder}
+                    disabled={loadingMore}
+                    className="rounded-lg border border-border px-3 py-1.5 text-xs transition-colors hover:bg-muted/40 disabled:opacity-40"
+                  >
+                    {loadingMore ? 'Retrying…' : 'Retry'}
+                  </button>
+                )}
+              </div>
             </div>
           ) : hasMore ? (
             <button

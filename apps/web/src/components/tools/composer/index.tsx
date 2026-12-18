@@ -300,8 +300,7 @@ export function ComposerTool() {
   // XDR
   const [xdr, setXdr] = useState<string | null>(null);
   const [xdrBuilding, setXdrBuilding] = useState(false);
-  const buildDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+  const buildSeqRef = useRef(0);
   // Simulate
   const [simResult, setSimResult] = useState<SimulateTransactionResult | null>(null);
   const [simLoading, setSimLoading] = useState(false);
@@ -348,15 +347,19 @@ export function ComposerTool() {
       fields: PreconditionFields,
     ) => {
       if (!src.trim() || ops.length === 0) {
+        buildSeqRef.current++;
         setXdr(null);
+        setXdrBuilding(false);
         return;
       }
       if (validatePreconditions(kind, fields)) {
-        // Field-level validation keeps an invalid draft out of the build path.
+        buildSeqRef.current++;
         setXdr(null);
+        setXdrBuilding(false);
         return;
       }
       const precondition = toPreconditions(kind, fields);
+      const currentSeq = ++buildSeqRef.current;
       setXdrBuilding(true);
       try {
         const payload = {
@@ -367,12 +370,18 @@ export function ComposerTool() {
           network: (network === 'mainnet' ? 'mainnet' : 'testnet') as 'testnet' | 'mainnet',
         };
         const built = await buildTransaction(payload);
+        if (buildSeqRef.current === currentSeq) {
         setXdr(built.xdr);
         setFeeBumpResult(null);
+        }
       } catch {
+        if (buildSeqRef.current === currentSeq) {
         setXdr(null);
+        }
       } finally {
+        if (buildSeqRef.current === currentSeq) {
         setXdrBuilding(false);
+        }
       }
     },
     [network],

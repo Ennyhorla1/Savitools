@@ -547,7 +547,6 @@ export function InspectorTool() {
           category: 'inspector',
           title: `XDR Envelope`,
           subtitle: `${data.operations.length} op(s) · ${network}`,
-          href: `/inspector?xdr=${encodeURIComponent(v.slice(0, 120))}`,
         });
       } else {
         setError('Unrecognised input. Paste a 64-char hex transaction hash, a Stellar public key (G…), or a base64 XDR string.');

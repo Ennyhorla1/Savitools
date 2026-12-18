@@ -249,27 +249,65 @@ export class SorobanStorageService {
           scVal = xdr.ScVal.scvLedgerKeyContractInstance();
           break;
 
-        case 'u32':
-          scVal = nativeToScVal(parseInt(dto.keyValue, 10), { type: 'u32' });
+        case 'u32': {
+          if (!/^\d+$/.test(dto.keyValue) || (dto.keyValue.length > 1 && dto.keyValue.startsWith('0'))) {
+            throw new BadRequestException('Invalid u32 value');
+          }
+          const num = Number(dto.keyValue);
+          if (!Number.isSafeInteger(num) || num < 0 || num > 4294967295) {
+            throw new BadRequestException('u32 out of range');
+          }
+          scVal = nativeToScVal(num, { type: 'u32' });
           break;
+        }
 
-        case 'i32':
-          scVal = nativeToScVal(parseInt(dto.keyValue, 10), { type: 'i32' });
+        case 'i32': {
+          if (!/^-?\d+$/.test(dto.keyValue) || (dto.keyValue.startsWith('-0') || (dto.keyValue.length > 1 && dto.keyValue.startsWith('0')) || (dto.keyValue.length > 2 && dto.keyValue.startsWith('-0')))) {
+            throw new BadRequestException('Invalid i32 value');
+          }
+          const num = Number(dto.keyValue);
+          if (!Number.isSafeInteger(num) || num < -2147483648 || num > 2147483647) {
+            throw new BadRequestException('i32 out of range');
+          }
+          scVal = nativeToScVal(num, { type: 'i32' });
           break;
+        }
 
-        case 'u64':
-          scVal = nativeToScVal(BigInt(dto.keyValue), { type: 'u64' });
+        case 'u64': {
+          if (!/^\d+$/.test(dto.keyValue) || (dto.keyValue.length > 1 && dto.keyValue.startsWith('0'))) {
+            throw new BadRequestException('Invalid u64 value');
+          }
+          const bigVal = BigInt(dto.keyValue);
+          if (bigVal < 0n || bigVal > 18446744073709551615n) {
+            throw new BadRequestException('u64 out of range');
+          }
+          scVal = nativeToScVal(bigVal, { type: 'u64' });
           break;
+        }
 
-        case 'i64':
-          scVal = nativeToScVal(BigInt(dto.keyValue), { type: 'i64' });
+        case 'i64': {
+          if (!/^-?\d+$/.test(dto.keyValue) || (dto.keyValue.startsWith('-0') || (dto.keyValue.length > 1 && dto.keyValue.startsWith('0')) || (dto.keyValue.length > 2 && dto.keyValue.startsWith('-0')))) {
+            throw new BadRequestException('Invalid i64 value');
+          }
+          const bigVal = BigInt(dto.keyValue);
+          if (bigVal < -9223372036854775808n || bigVal > 9223372036854775807n) {
+            throw new BadRequestException('i64 out of range');
+          }
+          scVal = nativeToScVal(bigVal, { type: 'i64' });
           break;
+        }
 
-        case 'bytes':
+        case 'bytes': {
+          if (dto.keyValue.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(dto.keyValue)) {
+            throw new BadRequestException('Invalid hex bytes value');
+          }
           const bytes = Buffer.from(dto.keyValue, 'hex');
+          if (bytes.toString('hex').toLowerCase() !== dto.keyValue.toLowerCase()) {
+            throw new BadRequestException('Invalid hex bytes value');
+          }
           scVal = nativeToScVal(bytes);
           break;
-
+        }
         default:
           throw new BadRequestException(`Unsupported key type: ${dto.keyType}`);
       }
